@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Folder Space Viewer</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Folder Space Viewer</h1>
+        <p class="intro">See how much space files occupy in a folder and its subfolders.</p>
+      </header>
+
+      <button id="choose-folder" type="button">Choose a folder</button>
+      <p id="status" class="status" role="status" aria-live="polite">Choose a folder to scan its contents.</p>
+
+      <section id="results" hidden aria-label="Folder space results">
+        <div class="summary">
+          <span id="root-name" class="root-name"></span>
+          <strong id="root-size"></strong>
+        </div>
+        <p class="free-note"><strong>Free space:</strong> Not available here. Folders do not have separate free space, and Chrome does not expose the drive's remaining capacity to this extension.</p>
+        <div class="table-wrap">
+          <div class="table-head" aria-hidden="true">
+            <span>Folder</span><span>Occupied</span><span>Free</span>
+          </div>
+          <ul id="folder-list" class="folder-list"></ul>
+        </div>
+      </section>
+      <p class="privacy">Scanning happens locally in your browser. The extension does not upload or save your files.</p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

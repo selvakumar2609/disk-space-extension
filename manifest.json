@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Folder Space Viewer",
+  "version": "1.0.0",
+  "description": "View the space occupied by folders you choose.",
+  "action": {
+    "default_title": "Folder Space Viewer",
+    "default_popup": "popup.html"
+  }
+}
