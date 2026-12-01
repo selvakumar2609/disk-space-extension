@@ -1,93 +1,91 @@
-const chooseButton = document.querySelector("#choose-folder");
+const scanButton = document.querySelector("#scan");
 const statusText = document.querySelector("#status");
 const results = document.querySelector("#results");
-const rootName = document.querySelector("#root-name");
-const rootSize = document.querySelector("#root-size");
-const folderList = document.querySelector("#folder-list");
+const directoryList = document.querySelector("#directory-list");
 
-chooseButton.addEventListener("click", async () => {
-  if (!window.showDirectoryPicker) {
-    setStatus("Folder selection is not supported by this browser. Try a current version of Chrome.", true);
+scanButton.addEventListener("click", () => {
+  results.hidden = true;
+  scanButton.disabled = true;
+  setStatus("Connecting to the Windows companion app…");
+
+  let port;
+  try {
+    port = chrome.runtime.connectNative("com.selvakumar2609.folder_space");
+  } catch (error) {
+    scanButton.disabled = false;
+    setStatus("Could not start the companion app. Follow the Windows setup instructions in the README.", true);
     return;
   }
 
-  try {
-    setStatus("Choose a folder to scan…");
-    const directory = await window.showDirectoryPicker({ mode: "read" });
-    setStatus("Scanning folder contents… This may take a little while for large folders.");
-    chooseButton.disabled = true;
-    results.hidden = true;
+  let finished = false;
+  port.onMessage.addListener((message) => {
+    if (finished) return;
+    finished = true;
+    scanButton.disabled = false;
 
-    const tree = await scanDirectory(directory);
-    rootName.textContent = directory.name;
-    rootName.title = directory.name;
-    rootSize.textContent = formatBytes(tree.size);
-    folderList.replaceChildren();
-    addFolderRows(tree, 0);
-    results.hidden = false;
-    setStatus(`Scan complete. ${tree.fileCount.toLocaleString()} file${tree.fileCount === 1 ? "" : "s"} counted.`);
-  } catch (error) {
-    if (error?.name === "AbortError") {
-      setStatus("Folder selection cancelled.");
-    } else {
-      console.error("Folder scan failed:", error);
-      setStatus("Could not read this folder. Select it again and allow access to its contents.", true);
+    if (!message?.ok) {
+      setStatus(message?.error || "The companion app could not scan the drive.", true);
+      return;
     }
-  } finally {
-    chooseButton.disabled = false;
-  }
+
+    showResults(message);
+  });
+
+  port.onDisconnect.addListener(() => {
+    if (finished) return;
+    finished = true;
+    scanButton.disabled = false;
+    const reason = chrome.runtime.lastError?.message;
+    setStatus(reason
+      ? "Companion app unavailable. Reinstall it using install-host.ps1 and reload the extension."
+      : "The companion app disconnected before the scan finished.", true);
+  });
+
+  port.postMessage({ action: "scan" });
+  setStatus("Scanning the drive… This can take several minutes. Keep this popup open.");
 });
 
-async function scanDirectory(directory) {
-  const node = { name: directory.name, size: 0, fileCount: 0, children: [] };
+function showResults(data) {
+  document.querySelector("#drive-label").textContent = data.drive;
+  document.querySelector("#drive-used").textContent = formatBytes(data.usedBytes);
+  document.querySelector("#drive-free").textContent = formatBytes(data.freeBytes);
+  document.querySelector("#drive-total").textContent = formatBytes(data.totalBytes);
 
-  for await (const entry of directory.values()) {
-    if (entry.kind === "file") {
-      const file = await entry.getFile();
-      node.size += file.size;
-      node.fileCount += 1;
-    } else if (entry.kind === "directory") {
-      const child = await scanDirectory(entry);
-      node.size += child.size;
-      node.fileCount += child.fileCount;
-      node.children.push(child);
-    }
+  const warnings = [];
+  if (data.skippedDirectories > 0) warnings.push(`${data.skippedDirectories.toLocaleString()} inaccessible director${data.skippedDirectories === 1 ? "y was" : "ies were"} skipped`);
+  if (data.truncated) warnings.push("directory listing reached its safety limit");
+  document.querySelector("#scan-note").textContent = warnings.length
+    ? `Folder sizes are logical file sizes. ${warnings.join("; ")}.`
+    : "Folder sizes are the sum of file sizes (logical size, not allocated disk blocks). Free space is for the whole drive, not each folder.";
+
+  directoryList.replaceChildren();
+  for (const directory of data.directories) {
+    const row = document.createElement("li");
+    row.className = "directory-row";
+    row.title = directory.path;
+
+    const path = document.createElement("span");
+    path.className = "directory-path";
+    path.textContent = directory.path;
+
+    const size = document.createElement("span");
+    size.className = "directory-size";
+    size.textContent = formatBytes(directory.sizeBytes);
+
+    row.append(path, size);
+    directoryList.append(row);
   }
 
-  node.children.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-  return node;
-}
-
-function addFolderRows(node, depth) {
-  const row = document.createElement("li");
-  row.className = "folder-row";
-  row.title = node.name;
-
-  const name = document.createElement("span");
-  name.className = "folder-name";
-  name.textContent = node.name;
-  name.style.paddingLeft = `${Math.min(depth, 12) * 14}px`;
-
-  const occupied = document.createElement("span");
-  occupied.className = "folder-size";
-  occupied.textContent = formatBytes(node.size);
-
-  const free = document.createElement("span");
-  free.className = "folder-free";
-  free.textContent = "—";
-  free.title = "Free space is a property of the drive, not an individual folder, and is not exposed to this extension.";
-
-  row.append(name, occupied, free);
-  folderList.append(row);
-  for (const child of node.children) addFolderRows(child, depth + 1);
+  results.hidden = false;
+  setStatus(`Scan complete. ${data.directories.length.toLocaleString()} directories listed.`);
 }
 
 function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "Unavailable";
   if (bytes === 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
+  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
   const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / (1024 ** index);
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: index === 0 ? 0 : 2 })} ${units[index]}`;
+  return `${(bytes / (1024 ** index)).toLocaleString(undefined, { maximumFractionDigits: index === 0 ? 0 : 2 })} ${units[index]}`;
 }
 
 function setStatus(message, isError = false) {

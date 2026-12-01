@@ -10,26 +10,26 @@
     <main>
       <header>
         <h1>Folder Space Viewer</h1>
-        <p class="intro">See how much space files occupy in a folder and its subfolders.</p>
+        <p class="intro">C: drive capacity and space used by its directories.</p>
       </header>
 
-      <button id="choose-folder" type="button">Choose a folder</button>
-      <p id="status" class="status" role="status" aria-live="polite">Choose a folder to scan its contents.</p>
+      <button id="scan" type="button">Scan C: drive</button>
+      <p id="status" class="status" role="status" aria-live="polite">Click to scan. The first scan can take a while.</p>
 
-      <section id="results" hidden aria-label="Folder space results">
-        <div class="summary">
-          <span id="root-name" class="root-name"></span>
-          <strong id="root-size"></strong>
+      <section id="results" hidden aria-label="Drive space results">
+        <div class="summary-grid">
+          <div class="summary-card"><span>Drive</span><strong id="drive-label"></strong></div>
+          <div class="summary-card"><span>Used (file sizes)</span><strong id="drive-used"></strong></div>
+          <div class="summary-card"><span>Free</span><strong id="drive-free"></strong></div>
+          <div class="summary-card"><span>Total capacity</span><strong id="drive-total"></strong></div>
         </div>
-        <p class="free-note"><strong>Free space:</strong> Not available here. Folders do not have separate free space, and Chrome does not expose the drive's remaining capacity to this extension.</p>
+        <p id="scan-note" class="scan-note"></p>
         <div class="table-wrap">
-          <div class="table-head" aria-hidden="true">
-            <span>Folder</span><span>Occupied</span><span>Free</span>
-          </div>
-          <ul id="folder-list" class="folder-list"></ul>
+          <div class="table-head"><span>Directory</span><span>Occupied</span></div>
+          <ul id="directory-list" class="directory-list"></ul>
         </div>
       </section>
-      <p class="privacy">Scanning happens locally in your browser. The extension does not upload or save your files.</p>
+      <p class="privacy">The companion app scans locally. File contents are not read or uploaded. Windows-protected folders may be inaccessible.</p>
     </main>
     <script src="popup.js"></script>
   </body>
